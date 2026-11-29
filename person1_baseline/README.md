@@ -39,12 +39,12 @@ Your predictions go to `results/p1.csv`, your metric values to `person1_baseline
 - [ ] Explain what worked, what surprised you and one limitation.
 - [ ] Commit your script, charts, written summary and `results/p1.csv` on your own branch.
 
-## Your notes (fill these in)
+## Completed run
 
-Training rows used: TODO
+Training rows used: 30,000
 
-Accuracy: TODO | Precision: TODO | Recall: TODO | F1: TODO
+Accuracy: 83.99% | Precision: 80.62% | Recall: 93.37% | F1: 86.53%
 
-What I learned: TODO
+There were 10,174 false alarms and 3,005 missed attacks on the held-out test set. See `model_summary.md` and `dataset_summary.md` for details.
 
 **Do not commit** the CSV datasets in `data/raw/`, and do not report synthetic sample metrics as real results.
