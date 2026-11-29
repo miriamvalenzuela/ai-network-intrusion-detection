@@ -1,53 +1,72 @@
-# Person 1: Logistic Regression completion
+# Person 1 — Reproducing the Logistic Regression Results
 
-The repository already contains `analyze.py`, `train.py`, and the team's shared `project_utils/core.py`. This addition verifies the final CSV and fills in Person 1's written results using the model's actual output. It does not replace or modify the team's other models or dashboard.
+The completed baseline uses the prepared UNSW-NB15 dataset. The **final committed predictions were produced using all 175,341 training rows**, with evaluation on the official 82,332-row test split. The 30,000-row configuration was an earlier experiment, not the final run.
 
-## Run from the repository root
+## Requirements
 
-Use Python from the existing virtual environment; no PowerShell activation is needed.
+From the repository root, install the packages in `requirements.txt` in the project's Python virtual environment. The prepared files belong at:
+
+```text
+data/raw/UNSW_NB15_training-set.csv
+data/raw/UNSW_NB15_testing-set.csv
+```
+
+If either file is missing, run:
 
 ```powershell
-# Dataset: data/raw/UNSW_NB15_training-set.csv and UNSW_NB15_testing-set.csv
 .\.venv\Scripts\python.exe scripts/download_dataset.py
+```
 
-# Explore the official training records and create two figures.
+Do not commit the raw dataset files.
+
+## Reproduce the final full-data run
+
+Run these commands from the repository root:
+
+```powershell
 .\.venv\Scripts\python.exe person1_baseline/analyze.py
-
-# Train using the same 30,000-row starter configuration as the other models.
-# All 82,332 official test rows are still evaluated.
-.\.venv\Scripts\python.exe person1_baseline/train.py --max-train-rows 30000
-
-# Check the results and write the summaries from the actual labels and predictions.
-.\.venv\Scripts\python.exe person1_baseline/finalize.py --train-rows-used 30000
-
-# Check the CSV format and compatibility with other available model files.
+.\.venv\Scripts\python.exe person1_baseline/train.py --max-train-rows 0
+.\.venv\Scripts\python.exe person1_baseline/finalize.py --train-rows-used 175341
 .\.venv\Scripts\python.exe scripts/validate_results.py
 ```
 
-If the data files are already present and valid, the downloader skips downloading them. If the mirror is inaccessible, get the prepared training/testing CSVs from the UNSW-NB15 dataset page and place them in `data/raw/` with the expected filenames. Do not commit them.
+The `--max-train-rows 0` argument matters: it selects the entire training split. Without that flag, the starter script defaults to 30,000 rows. Both configurations evaluate the same 82,332 test records, but they produce different predictions and scores.
 
-## Optional: full training data
+## Verified final results
 
-For a full-data run, replace the two model-related commands with:
+| Item | Value |
+| --- | ---: |
+| Training rows | 175,341 |
+| Test rows | 82,332 |
+| Accuracy | 83.53% |
+| Precision | 80.20% |
+| Recall | 93.06% |
+| F1-score | 86.15% |
+| Correct normal | 26,588 |
+| Detected attacks | 42,184 |
+| False alarms | 10,412 |
+| Missed attacks | 3,148 |
+
+For the earlier **30,000-row** experiment, the scores were accuracy **83.99%**, precision **80.62%**, recall **93.37%**, and F1 **86.53%**. This earlier experiment is included in the README for comparison; it is not the current exported result.
+
+## Output files and checks
+
+- `results/p1.csv` — all 82,332 test predictions in `row_id,y_true,y_pred` format.
+- `person1_baseline/metrics.json` — summary scores for the final predictions.
+- `person1_baseline/figures/class_counts.png` and `missing_values.png` — dataset exploration charts.
+- `person1_baseline/dataset_summary.md` — dataset statistics, including counts by attack category.
+- `person1_baseline/model_summary.md` — method, confusion-matrix counts, and limitations.
+
+`finalize.py` verifies the prediction file against the prepared test labels and checks the reported metrics. `scripts/validate_results.py` checks the shared CSV format and any other available team model results.
+
+**Note on editing documentation:** `finalize.py` regenerates `dataset_summary.md` and `model_summary.md`. It preserves a README that already has custom notes, so the README's explanation of both experiments should be maintained manually.
+
+## Using the results in the dashboard
 
 ```powershell
-.\.venv\Scripts\python.exe person1_baseline/train.py --max-train-rows 0
-.\.venv\Scripts\python.exe person1_baseline/finalize.py --train-rows-used 175341
+.\.venv\Scripts\python.exe -m streamlit run person5_dashboard/app.py
 ```
 
-The completion script checks that the metric values in `metrics.json` are consistent with every row of `results/p1.csv`. It also checks that the prediction ground truth exactly matches the prepared official test CSV and that the EDA charts were generated.
+Choose **Team results** in the sidebar and open **Logistic Regression** in Model Details. The dashboard calculates model scores and the confusion matrix from `results/p1.csv`.
 
-## Files that should be committed
-
-- `results/p1.csv` — real, 82,332-row prediction export with `row_id,y_true,y_pred`
-- `person1_baseline/metrics.json` — actual test scores
-- `person1_baseline/figures/class_counts.png` — real-data class distribution
-- `person1_baseline/figures/missing_values.png` — real-data missing-value chart
-- `person1_baseline/dataset_summary.md` — observed dataset statistics and limitations
-- `person1_baseline/model_summary.md` — model method and observed test metrics
-- `person1_baseline/README.md` — starter TODO fields filled when still untouched
-- `person1_baseline/finalize.py` and this guide — reproducibility
-
-The existing tracked `train.py` and `analyze.py` remain unchanged. Review the generated summaries and figures before submitting. If `README.md` already contains custom edits, `finalize.py` leaves it untouched; update its results section yourself using `model_summary.md`.
-
-Do not commit `data/raw/`, `.venv/`, `scratch/`, or unexpected `.vscode/` files. Do not confuse synthetic sample metrics with official results.
+These are offline results on historical UNSW-NB15 records. They should not be described as real-time detection performance. Avoid committing raw data, virtual environments, temporary outputs, or unexpected VS Code configuration files.
