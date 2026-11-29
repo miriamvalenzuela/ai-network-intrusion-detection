@@ -1,0 +1,8 @@
+{
+  "accuracy": 0.8353,
+  "precision": 0.802,
+  "recall": 0.9306,
+  "f1": 0.8615,
+  "training_data": "UNSW_NB15",
+  "test_rows": 82332
+}
