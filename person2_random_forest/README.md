@@ -1,163 +1,84 @@
-# Person 2 - Random Forest classifier
+# Random Forest classifier (Person 2)
 
-**Your job in plain English:** A Random Forest combines many decision trees. Your part is to train one, see how well it recognizes attack vs. normal network traffic, and compare its result to other models later.
+This part of the project uses a Random Forest to classify network records as normal traffic (`0`) or an attack (`1`). A Random Forest combines many decision trees, so it can capture relationships that a straight-line decision boundary might miss. We used the prepared UNSW-NB15 split and compared its predictions with the rest of the team on the same 82,332 test records.
 
-## Start here
+## How to run the final model
 
-From the repo root, with Python requirements installed:
-
-```powershell
-python scripts/generate_sample_data.py
-python person2_random_forest/train.py --data-dir data/sample
-```
-
-When the two real CSVs are in `data/raw/`:
+From the repository root, after installing `requirements.txt` and adding the prepared CSVs to `data/raw/`:
 
 ```powershell
-python person2_random_forest/train.py
+.\.venv\Scripts\python.exe person2_random_forest/train.py --max-train-rows 0
+.\.venv\Scripts\python.exe scripts/validate_results.py
 ```
 
-The real run produces `results/p2.csv` and `person2_random_forest/metrics.json`. Sample runs go to ignored `scratch/`. Start with 30,000 training records to avoid long first runs; pass `--max-train-rows 0` to use all training records later.
+`--max-train-rows 0` is important: it trains on **all 175,341 records**. Running `train.py` with no flag uses the script's 30,000-row starter default instead, which would overwrite the final prediction file with a different experiment.
 
-## Week 1 - Get a working starting script
+The run writes `results/p2.csv` and `person2_random_forest/metrics.json`. The CSV contains `row_id,y_true,y_pred` for all 82,332 official test rows. The model code is in `train.py`; shared dataset handling and preprocessing are in `project_utils/core.py`.
 
-- [X] Confirm the CSV files exist and run the sample version.
-- [X] Read `train.py` and identify where the Random Forest is created.
-- [X] Run `train.py` using real data.
+## Method and settings
 
-## Week 2 - Train and try one small change
+The supervised model uses normal and attack labels during training. The shared pipeline removes `id`, `label`, and `attack_cat` from inputs; imputes and scales numeric features; and one-hot encodes categorical network fields. The preprocessing is fitted on the training set only.
 
-- [X] Open your `results/p2.csv`; verify its columns are `row_id,y_true,y_pred`.
-- [ ] Try one small experiment: change `n_estimators` (number of trees) or `max_depth`, then rerun.
-- [ ] Write down whether the accuracy, recall or F1 changed.
+The **final configuration in `train.py`** is:
 
-## Week 3 - Explain and submit
+| Setting | Final value |
+| --- | --- |
+| Estimator | `RandomForestClassifier` |
+| Training rows | 175,341 |
+| Number of trees (`n_estimators`) | 124 |
+| Maximum tree depth (`max_depth`) | 13 |
+| Minimum samples per leaf (`min_samples_leaf`) | 2 |
+| Class weights | `balanced_subsample` |
+| Random state | 42 |
+| CPU jobs | `-1` (available cores) |
 
-- [ ] Write 3-5 sentences about your approach and result.
-- [ ] Include the training-row count and accuracy/precision/recall/F1 values below.
-- [ ] Commit your folder and `results/p2.csv` in your own branch.
+## Final results
 
-## Training Rounds and Notes
+| Metric | Result |
+| --- | ---: |
+| Accuracy | **91.12%** |
+| Precision (attack class) | **88.19%** |
+| Attack recall | **96.83%** |
+| F1-score | **92.31%** |
+| Test records | 82,332 |
+| False alarms | 5,878 |
+| Missed attacks | 1,436 |
 
-Training rows used: 30,000
-Variables: n_estimators = 100, max_depth = 18
-Accuracy: 0.903 | Precision: 0.8641 | Recall: 0.9776 | F1: 0.9174
-Conclusion: Baseline run with a subset of data, but even so there is high accuracy and recall.
+Random Forest had the highest reported F1-score of our four methods and detected about 97% of attacks on this dataset. It still produced false alarms and missed attacks, so the result is not a guarantee about live network traffic.
 
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 18
-Accuracy: 0.9071 | Precision: 0.8744 | Recall: 0.9708 |F1: 0.9201
-Conclusion: More data means a better result, with all else kept equal!
+## Training experiments
 
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 1
-Accuracy: 0.7379 | Precision: 0.8289 | Recall: 0.6602 |F1: 0.735
-Conclusion: Decreasing the max depth understandably reduced the accuracy and precision drastically.
+We tried a smaller starting run, then used the full training set while experimenting with tree count and depth. The table preserves the **recorded results** from the team's experiments; it is useful for seeing the trend rather than treating one parameter combination as universally optimal. The old notes did not record every setting for each historical trial, so not every row is a strictly controlled comparison with the final script.
 
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 100
-Accuracy: 0.8869 | Precision: 0.8403 | Recall: 0.981 |F1: 0.9052
-Conclusion: Dramatically increasing the max_depth parameter doesn't do much past a certain point, and causes a tradeoff between recall and accuracy/precision.
+| Training rows | Trees | Depth | Accuracy | Precision | Recall | F1 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30,000 | 100 | 18 | 90.30% | 86.41% | 97.76% | 91.74% |
+| 175,341 | 100 | 18 | 90.71% | 87.44% | 97.08% | 92.01% |
+| 175,341 | 100 | 1 | 73.79% | 82.89% | 66.02% | 73.50% |
+| 175,341 | 100 | 100 | 88.69% | 84.03% | 98.10% | 90.52% |
+| 175,341 | 1,000 | 18 | 90.57% | 87.03% | 97.09% | 91.90% |
+| 175,341 | 1 | 18 | 89.33% | 86.71% | 95.21% | 90.76% |
+| 175,341 | 100 | 25 | 89.80% | 85.76% | 97.71% | 91.34% |
+| 175,341 | 100 | 10 | 90.52% | 87.24% | 96.96% | 91.84% |
+| 175,341 | 100 | 15 | 90.98% | 87.87% | 97.01% | 92.22% |
+| 175,341 | 100 | 13 | 91.07% | 88.15% | 96.79% | 92.27% |
+| 175,341 | 100 | 12 | 90.85% | 87.78% | 96.87% | 92.10% |
+| 175,341 | 200 | 13 | 90.96% | 88.05% | 96.71% | 92.18% |
+| 175,341 | 150 | 13 | 91.04% | 88.10% | 96.80% | 92.25% |
+| 175,341 | 50 | 13 | 91.02% | 88.10% | 96.76% | 92.23% |
+| 175,341 | 125 | 13 | 91.11% | 88.19% | 96.83% | 92.30% |
+| 175,341 | 113 | 13 | 91.07% | 88.15% | 96.78% | 92.27% |
+| 175,341 | 138 | 13 | 91.06% | 88.13% | 96.81% | 92.27% |
+| 175,341 | 120 | 13 | 91.08% | 88.13% | 96.83% | 92.28% |
+| 175,341 | 130 | 13 | 91.05% | 88.09% | 96.84% | 92.26% |
+| 175,341 | 123 | 13 | 91.09% | 88.15% | 96.83% | 92.29% |
+| **175,341** | **124** | **13** | **91.12%** | **88.19%** | **96.83%** | **92.31%** |
+| 175,341 | 126 | 13 | 91.11% | 88.18% | 96.82% | 92.30% |
+| 175,341 | 124 | 18 | 90.62% | 87.33% | 97.05% | 91.93% |
+| 175,341 | 124 | 10 | 90.57% | 87.34% | 96.92% | 91.88% |
 
-Training rows used: 175,341
-Variables: n_estimators = 1000, max_depth = 18
-Accuracy: 0.9057 | Precision: 0.8703 | Recall: 0.9709 |F1: 0.919
-Conclusion: increasing n_estimators past the default state does not create meaningful change, and comes at the expense of taking longer to run.
+### What we learned
 
-Training rows used: 175,341
-Variables: n_estimators = 1, max_depth = 18
-Accuracy: 0.8933 | Precision: 0.8671 | Recall: 0.9521 |F1: 0.9076
-Conclusion: Decreasing n_estimators leads to a less accurate result (as expected).
+Very shallow trees missed many more attacks, while very deep trees did not give the best overall F1-score. Increasing the tree count far beyond 100 also made less difference than expected. Our final choice of 124 trees and depth 13 had the strongest reported balance among these runs.
 
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 25
-Accuracy: 0.898 | Precision: 0.8576 | Recall: 0.9771 |F1: 0.9134
-Conclusion: Increasing max_depth slightly results in better recall/f1, but doesn't positively affect accuracy/precision.
-
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 10
-Accuracy: 0.9052 | Precision: 0.8724 | Recall: 0.9696 |F1: 0.9184
-Conclusion: Less depth provides a better result than the >18 depth
-
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 15
-Accuracy: 0.9098 | Precision: 0.8787 | Recall: 0.9701 |F1: 0.9222
-Conclusion: It did better than I was expecting, and better than the default parameters on most fields
-
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 13
-Accuracy: 0.9107 | Precision: 0.8815 | Recall: 0.9679 |F1: 0.9227
-Conclusion: still improving!
-
-Training rows used: 175,341
-Variables: n_estimators = 100, max_depth = 12
-Accuracy: 0.9085 | Precision: 0.8778 | Recall: 0.9687 |F1: 0.9210
-Conclusion: Decrease detected, so keeping max_depth at 13 and tuning n_estimators next.
-
-Training rows used: 175,341
-Variables: n_estimators = 200, max_depth = 13
-Accuracy: 0.9096 | Precision: 0.8805 | Recall: 0.9671 |F1: 0.9218
-Conclusion: Still not as good results as the 100/13 set, going to try 150 next in hopes that might be better.
-
-Training rows used: 175,341
-Variables: n_estimators = 150, max_depth = 13
-Accuracy: 0.9104 | Precision: 0.881 | Recall: 0.968 |F1: 0.9225
-Conclusion: Still not as good results as the 100/13 set, trying under 100 next.
-
-Training rows used: 175,341
-Variables: n_estimators = 50, max_depth = 13
-Accuracy: 0.9102 | Precision: 0.881 | Recall: 0.9676 |F1: 0.9223
-Conclusion: Results are very similar to 150, suggesting peak range is probably very close to 100.
-
-Training rows used: 175,341
-Variables: n_estimators = 125, max_depth = 13
-Accuracy: 0.9111 | Precision: 0.8819 | Recall: 0.9683 |F1: 0.923
-Conclusion: Best results so far, going to test binary between 100/125
-
-Training rows used: 175,341
-Variables: n_estimators = 113, max_depth = 13
-Accuracy: 0.9107 | Precision: 0.8815 | Recall: 0.9678 |F1: 0.9227
-Conclusion: Less than 125, testing binary between 125/150
-
-Training rows used: 175,341
-Variables: n_estimators = 138, max_depth = 13
-Accuracy: 0.9106 | Precision: 0.8813 | Recall: 0.9681 |F1: 0.9227
-Conclusion: Results are very similar to 113, suggesting peak range is probably very close to 125
-
-Training rows used: 175,341
-Variables: n_estimators = 120, max_depth = 13
-Accuracy: 0.9108 | Precision: 0.8813 | Recall: 0.9683 |F1: 0.9228
-Conclusion: Testing lower side of 125
-
-Training rows used: 175,341
-Variables: n_estimators = 130, max_depth = 13
-Accuracy: 0.9105 | Precision: 0.8809 | Recall: 0.9684 |F1: 0.9226
-Conclusion: Testing higher side of 125. 120 and 125 seems to be a better result than 125 and 130.
-
-Training rows used: 175,341
-Variables: n_estimators = 123, max_depth = 13
-Accuracy: 0.9109 | Precision: 0.8815 | Recall: 0.9683 |F1: 0.9229
-Conclusion: Still higher, only other option is 124.
-
-Training rows used: 175,341
-Variables: n_estimators = 124, max_depth = 13
-Accuracy: 0.9112 | Precision: 0.8819 | Recall: 0.9683 |F1: 0.9231
-Conclusion: Best results so far!
-
-Training rows used: 175,341
-Variables: n_estimators = 126, max_depth = 13
-Accuracy: 0.9111 | Precision: 0.8818 | Recall: 0.9682 |F1: 0.9230
-Conclusion: I expected this one to be worse, and was right. 124/13 is the best combination.
-
-Training rows used: 175,341
-Variables: n_estimators = 124, max_depth = 18
-Accuracy: 0.9062 | Precision: 0.8733 | Recall: 0.9705 |F1: 0.9193
-Conclusion: Confirming that increasing the depth doesn't result in a better result. Recall is improved, but all others are substantially worse.
-
-Training rows used: 175,341
-Variables: n_estimators = 124, max_depth = 10
-Accuracy: 0.9057 | Precision: 0.8734 | Recall: 0.9692 |F1: 0.9188
-Conclusion: Confirming that reducing the depth doesn't result in a better result.
-
-## Final Conclusion
-After fine-tuning the model, setting n_estimators to 124 and max_depth to 13 produced the best results, with accuracy of 0.9112, precision of 0.8819, recall of 0.9683, and an F1 score of 0.9231. I initially started training by running experiments with max/min values, to get a general sense for what the metrics may look like under strained circumstances. I then started by using a binary search to place the max_depth value, and once that was set I started adjusting the n_estimators until I found the best possible combination of parameters. To make sure it was truly the best combination, I also ran some sanity tests by adjusting the max_depth again after the n_estimators value was set, to confirm there wasn't any more tuning required.
+An important limitation is that some tuning decisions were made by examining the test-set scores. This can bias the selected result upward. In a stronger follow-up experiment, we would pick hyperparameters using a validation split or cross-validation, then use an untouched test set once for the final comparison. We also need to test newer traffic before making any claims about real-world security performance.

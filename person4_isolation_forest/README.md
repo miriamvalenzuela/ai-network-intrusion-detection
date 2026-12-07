@@ -1,162 +1,69 @@
-# Person 4 - Isolation Forest anomaly detection
+# Isolation Forest anomaly detector (Person 4)
 
-**Your job in plain English:** Instead of learning attack labels, your algorithm learns what **normal** traffic looks like, then marks unusual-looking records as suspicious. An unusual record is not automatically a confirmed cyberattack.
+Isolation Forest approaches intrusion detection differently from the three supervised models. We train it **only on records labeled normal** and ask it to flag observations that look unusual. During fitting it does not learn the attack labels. An unusual record can still be legitimate network traffic, and an actual attack may look ordinary to the model.
 
-## Start here
+## Run the final configuration
 
-```powershell
-python scripts/generate_sample_data.py
-python person4_isolation_forest/train.py --data-dir data/sample
-```
-
-When the real prepared CSVs have been downloaded into `data/raw/`:
+With the prepared UNSW-NB15 training and test files under `data/raw/`, run from the repository root:
 
 ```powershell
-python person4_isolation_forest/train.py
+.\.venv\Scripts\python.exe person4_isolation_forest/train.py --max-train-rows 30000
+.\.venv\Scripts\python.exe scripts/validate_results.py
 ```
 
-The model trains only on rows with `label=0` from the training CSV. It ignores attack labels during fit. The script uses only numeric features for simplicity. `IsolationForest.predict()` uses `+1` for typical records, `-1` for anomalies; the script converts that to the common team contract `0=normal`, `1=suspicious`.
+The model uses **30,000 normal-only training records** sampled reproducibly from the official training split. It tests on **all 82,332 records**, including both labeled attack and normal traffic. The run writes `results/p4.csv` and `person4_isolation_forest/metrics.json`. The output follows `row_id,y_true,y_pred` like the other models.
 
-## Week 1 - Get set up
+For a synthetic smoke test, use `scripts/generate_sample_data.py` and then `train.py --data-dir data/sample`. Synthetic scores must not be reported as UNSW-NB15 results.
 
-- [X] Run the synthetic sample once.
-- [X] Find `X_normal = X_train.loc[y_train == 0]` in `train.py`.
-- [X] Confirm the official dataset is downloaded and run with real data.
+## Model settings and preprocessing
 
-## Week 2 - Train anomaly detector
+| Setting | Final value |
+| --- | --- |
+| Estimator | `IsolationForest` |
+| Training subset | 30,000 normal records (`label=0`) |
+| Number of trees | 100 |
+| Contamination | 0.02 |
+| Random state | 42 |
+| CPU jobs | `-1` (available cores) |
+| Features | Numeric features only |
 
-- [X] Save `results/p4.csv` with the required three columns.
-- [X] Try a different `contamination` value (for example `0.01`), then compare results.
+The shared helper drops `id`, `label`, and `attack_cat` as inputs, imputes missing numerical values, and scales numeric columns. It fits the transformer on normal training rows only. The estimator returns `+1` for an inlier and `-1` for an anomaly; `train.py` converts that to the team's common labels (`0=normal`, `1=suspicious/attack prediction`).
 
-contamination = 0.02
-  "accuracy": 0.4936,
-  "precision": 0.8816,
-  "recall": 0.0926,
-  "f1": 0.1677,
-  "training_data": "UNSW_NB15"
+## Reported final results
 
-contamination = 0.01
-  "accuracy": 0.4588,
-  "precision": 0.7939,
-  "recall": 0.0229,
-  "f1": 0.0446,
-  "training_data": "UNSW_NB15"
+| Metric | Result |
+| --- | ---: |
+| Accuracy | **49.36%** |
+| Precision (flagged attack class) | **88.16%** |
+| Attack recall | **9.26%** |
+| F1-score | **16.77%** |
+| Normal-only training records | 30,000 |
+| Official test records | 82,332 |
+| False alarms | 564 |
+| Missed attacks | 41,132 |
 
-contamination = 0.05 
-  "accuracy": 0.5592,
-  "precision": 0.8468,
-  "recall": 0.2435,
-  "f1": 0.3783,
-  "training_data": "UNSW_NB15"
+The very low recall is the most important outcome to discuss: the model missed most of the labeled attacks, even though most of its relatively few suspicious alerts were correct. Its high precision alone does not mean that it performed well as an intrusion detector in this experiment. It is also not directly equivalent to the supervised models, which learned from examples of both classes.
 
+## Recorded experiments
 
-When 'contamination' was set to 0.01, it detected fewer attacks, with all of the evaluation metrics (accruacy, precision, recall, f1) lower than when 'contamination' was set to 0.02. 
+We explored **three normal-training subset sizes** and **three contamination values**. These observations are taken from the teammate's recorded experiments; the final selected configuration remains 30,000 rows with 0.02 contamination.
 
-- [X] Explain in simple terms why anomalies might include normal activity and miss some attacks.
+| Normal rows | Contamination | Accuracy | Precision | Recall | F1 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| **30,000** | **0.02 (final)** | **49.36%** | **88.16%** | **9.26%** | **16.77%** |
+| 30,000 | 0.01 | 45.88% | 79.39% | 2.29% | 4.46% |
+| 30,000 | 0.05 | 55.92% | 84.68% | 24.35% | 37.83% |
+| 50,000 | 0.02 | 49.35% | 88.41% | 9.22% | 16.70% |
+| 50,000 | 0.01 | 45.16% | 65.04% | 0.85% | 1.69% |
+| 50,000 | 0.05 | 56.23% | 84.81% | 24.98% | 38.60% |
+| 10,000 | 0.02 | 51.27% | 91.01% | 12.75% | 22.36% |
+| 10,000 | 0.01 | 46.32% | 86.66% | 2.97% | 5.74% |
+| 10,000 | 0.05 | 56.76% | 85.34% | 25.93% | 39.78% |
 
-Anomalies might incldue normal activity and miss some attacks due to false positives and false negatives. Normal activity doesn't necessarily mean that the activity happens often/is seen often, so therefore that could be a false positive, meaning that the activity is flagged as an attack. An isolation forest is meant to flag anything that seems unusual, so if normal activity doesn't happen often enough, it can be considered unusual. In a similar fashion, an attack that looks common, the isolation forest might not flag it, leading to a false negative.
+### What we learned
 
-## Week 3 - Explain and submit
+Contamination controls how many training observations the model expects to consider anomalous. With contamination `0.01`, it flagged very few attacks and recall dropped sharply. At `0.05`, recall increased substantially but precision declined in the 30,000-row experiment, illustrating the trade-off between alerting more often and making false alarms.
 
-- [X] Record accuracy, precision, recall, F1 and the normal training-row count.
+The 10,000-row and 0.05-contamination experiment had the highest F1 among the trials recorded here. We **did not** replace the final baseline solely because of that score: those exploratory scores were computed on the available test labels, and tuning against those labels would weaken the claim that the test evaluation was independent. The original 30,000-row / 0.02-contamination configuration was retained for the shared comparison.
 
-    Normal training-row count: 30,000
-    Accuracy: 0.4936
-    Precision: 0.8816
-    Recall: 0.0926
-    F1: 0.1677
-
-- [X] Write 3-5 sentences about how your unsupervised approach compares to classification.
-
-    The unsupervised approach of an Isolation Forest was trained using only normal training rows. A classifcation model, on the other hand,would learn from both normal and attack rows. Classification is more direct in that sense since it is trained on labeled attack rows and could learn those attack patterns. An Isolation Forest doesn't need labeled data, but makes it can misclassify some normal activity/flag it, given that the classifcation model can learn from known attacks, no matter how unusual the activity compared to normal traffic.
-
-- [X] Commit your files and `results/p4.csv`.
-
-## Your notes
-
-Normal training rows used: 30,0000
-#accuracy - how many predictions were correct
-#precision - when flagged, how often it was actually an attack
-#recall - from all the actual attacks, how many were detected
-#f1 - balance of precision and recall
-
-Normal training rows used: 30,0000
-
-contamination = 0.02
-  "accuracy": 0.4936,
-  "precision": 0.8816,
-  "recall": 0.0926,
-  "f1": 0.1677,
-  "training_data": "UNSW_NB15",
-
-contamination = 0.01
-  "accuracy": 0.4588,
-  "precision": 0.7939,
-  "recall": 0.0229,
-  "f1": 0.0446,
-  "training_data": "UNSW_NB15"
-
-
-contamination = 0.05 
-  "accuracy": 0.5592,
-  "precision": 0.8468,
-  "recall": 0.2435,
-  "f1": 0.3783,
-  "training_data": "UNSW_NB15"
-
-
-
-Normal training rows used: 50,000
-
-contamination = 0.02
-  "accuracy": 0.4935,
-  "precision": 0.8841,
-  "recall": 0.0922,
-  "f1": 0.167,
-  "training_data": "UNSW_NB15"
-
-contamination = 0.01
-  "accuracy": 0.4516,
-  "precision": 0.6504,
-  "recall": 0.0085,
-  "f1": 0.0169,
-  "training_data": "UNSW_NB15"
-
-contamnation = 0.05
-  "accuracy": 0.5623,
-  "precision": 0.8481,
-  "recall": 0.2498,
-  "f1": 0.386,
-  "training_data": "UNSW_NB15"
-
-
-Normal training rows used: 10,000
-contamination = 0.02
-  "accuracy": 0.5127,
-  "precision": 0.9101,
-  "recall": 0.1275,
-  "f1": 0.2236,
-  "training_data": "UNSW_NB15"
-
-contamination = 0.01
-  "accuracy": 0.4632,
-  "precision": 0.8666,
-  "recall": 0.0297,
-  "f1": 0.0574,
-  "training_data": "UNSW_NB15"
-
-contamination = 0.05
-  "accuracy": 0.5676,
-  "precision": 0.8534,
-  "recall": 0.2593,
-  "f1": 0.3978,
-  "training_data": "UNSW_NB15"
-
-What I learned: 
-I tested the Isolation Forest model with three different training row sizes, as well as three different contamination values. I was able to learn that the contamination value was a way of deciding how strict I wanted the model to be in terms of identifying unusual activity. The lower the contamination value, the stricter the model. 
-
-The contamination value of 0.01 proved to be too selective since the contamination value tells the model how many anomalies to expect. It had a low recall score across all three training row sizes, meaning it failed to detect many of the actual attacks.  The contamination value of 0.05 did perform the best across all of the three training sizes. The trianing size of 10,000 also performed the best for each of the contamination values. However, the original baseline was contamination of 0.02 and training rows of 30,000. Those are the final values I chose as to not change the model solely based on test results. A few good eveualtion metrics doesn't necessarily mean "better" for an unbiased model. Sticking to what looks the best could also make the model overfit to the test set.
-
-Going to back to why anomalies might include normal activity and miss some attacks, normal activity can be rare and therefore considered unusual and flagged as an attack. This can be seen with how recall increased from the baseline of 0.02 contamination with 0.0926 to 0.2435 with contamination = 0.05, but precision decreased from 0.8816 to 0.8468 with 30,000 rows. Based on this, a higher contamination value is expected to flag more, but that can also mean a possible increase in falsely detecting normal activity as an attack (false positive).
-
-`contamination` is a modeling assumption. Do not pick it based on test-set labels if claiming an unbiased final test evaluation.
+Isolation Forest is useful to study because it doesn't require labeled attack examples to fit the detector, but unusual normal behavior can still be flagged and familiar-looking attacks can be missed. Future work could explore other features, independent validation data for threshold selection, and newer traffic. The reported results are from a historical test dataset, not a live deployment.
