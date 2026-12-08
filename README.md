@@ -1,4 +1,17 @@
-# AI Network Intrusion Detection System
+<p align="center">
+  <img src="assets/header.svg" alt="AI Network Intrusion Detection System" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="assets/scikit-learn.svg" alt="Scikit-learn" height="28">
+  <img src="https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit">
+  <img src="https://img.shields.io/badge/Dataset-UNSW--NB15-0891B2?style=for-the-badge" alt="UNSW-NB15">
+</p>
+
+<p align="center">
+  <img src="assets/statistics.svg" alt="Project statistics" width="100%">
+</p>
 
 A five-person AI class project comparing four machine learning approaches to detecting potentially malicious network traffic. We use the prepared [UNSW-NB15 dataset](https://research.unsw.edu.au/projects/unsw-nb15-dataset) to classify each test record as **normal (`0`)** or **attack (`1`)**, then bring the results together in a Streamlit dashboard.
 
@@ -15,6 +28,17 @@ This is an **offline evaluation of historical network records**, not a live netw
 | Network Insights dashboard | `person5_dashboard/` | Compare predictions, inspect errors, filter and export records |
 
 The models share dataset-loading, preprocessing, and export helpers in `project_utils/core.py`. Each model writes `results/p1.csv` through `results/p4.csv`, respectively, using the same test-row order. The dashboard reads those outputs; it does not train models or collect live network traffic.
+
+## System architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="Machine learning system architecture" width="100%">
+</p>
+
+The system processes the prepared UNSW-NB15 dataset
+through four independent machine learning approaches.
+Each model exports aligned predictions for evaluation
+and visualization in the Network Insights dashboard.
 
 ## Requirements and setup
 
@@ -106,6 +130,12 @@ These scores come from the team's recorded runs on the same 82,332-row official 
 | **Random Forest** | **91.12%** | **88.19%** | **96.83%** | **92.31%** |
 | Linear SVM | 82.98% | 79.38% | 93.34% | 85.79% |
 | Isolation Forest | 49.36% | 88.16% | 9.26% | 16.77% |
+
+### Visual model comparison
+
+<p align="center">
+  <img src="assets/performance.svg" alt="Model F1-score comparison" width="100%">
+</p>
 
 Random Forest achieved the strongest reported balance of precision and attack recall. Isolation Forest produced comparatively few false alarms but missed many labeled attacks under the chosen numeric-only, normal-training setup. Its poor recall in this experiment does not imply that anomaly detection never works; it illustrates that different methods and settings can make very different mistakes.
 
